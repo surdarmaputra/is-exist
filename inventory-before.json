@@ -1,0 +1,22 @@
+{
+  "base": "https://is-exist.netlify.app",
+  "pages": [
+    {
+      "path": "/",
+      "status": 200,
+      "title": "is-exist — is your username taken?",
+      "description": "Check one username across 22 social platforms and .com domains in a single parallel scan.",
+      "canonical": "https://is-exist.netlify.app/",
+      "robots": "index, follow, max-image-preview:large",
+      "lang": "en",
+      "hreflang": {},
+      "h1": [
+        "Is it taken?"
+      ],
+      "schema": [
+        "Offer",
+        "WebApplication"
+      ]
+    }
+  ]
+}
