@@ -167,14 +167,14 @@ be called directly when debugging.
 | ----------- | ------------------------------------------- | -------------------------------- |
 | .com domain | `rdap.verisign.com/com/v1/domain/<user>.com` | RDAP returns the registration    |
 | Threads     | `threads.com/@<user>` (mobile response)     | profile markup is rendered       |
-| Instagram   | `instagram.com/<user>/` (mobile response)   | profile markup is rendered       |
+| Instagram   | `instagram.com/<user>/` (mobile response)   | body contains `profile_pic_url`; `PolarisErrorRoot` alone = free |
 | TikTok      | `tiktok.com/oembed?url=…/@<user>`           | oEmbed returns 200               |
 | Pinterest   | `pinterest.com/<user>/`                     | no "User not found." marker      |
 | Snapchat    | `snapchat.com/add/<user>`                   | public profile page renders      |
 | Reddit      | `reddit.com/user/<user>/.rss`               | RSS feed returns 200             |
 | Discord     | username availability endpoint              | `{"taken":true}`                 |
 | Lemon8      | `lemon8-app.com/@<user>`                    | public profile page renders      |
-| Facebook    | `facebook.com/<user>` (mobile response)     | HTTP 200; 302 to mobile = free   |
+| Facebook    | `facebook.com/<user>` (mobile response)     | HTTP 200 or 302 to `www.facebook.com/@<user>`; 302 to `m.facebook.com/<user>` = free |
 | GitHub      | `github.com/<user>`                         | HTTP 200                         |
 | GitLab      | `gitlab.com/api/v4/users?username=`         | result array is non-empty        |
 | Mastodon    | `mastodon.social/@<user>`                   | HTTP 200                         |
@@ -191,9 +191,12 @@ be called directly when debugging.
 Notes that matter:
 
 - Instagram, Threads and Facebook only expose public profile data to their
-  mobile web clients, so the server identifies as a mobile browser. If one of
-  them answers with a login wall instead, the row stays `unverified` rather
-  than claiming the handle is free.
+  mobile web clients, so the server identifies as a mobile browser. Instagram
+  answers 200 for both cases: `profile_pic_url` means taken, `PolarisErrorRoot`
+  without it means free, and a login wall with neither stays `unverified`.
+  Facebook answers 302: a redirect to `www.facebook.com/@<user>` is taken, one
+  to `m.facebook.com/<user>` is free, and any other redirect stays
+  `unverified` rather than claiming the handle is free.
 - Snapchat and Lemon8 only confirm **public** profiles. A regular account with
   no public page, or a blocked lookup, is `unverified` — never "free".
 - Discord has no public profile URL by username, so taken Discord rows have no
