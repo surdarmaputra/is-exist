@@ -38,7 +38,7 @@ export const Route = createRootRoute({
       },
       {
         name: 'theme-color',
-        content: '#fff8ef',
+        content: '#ffffff',
       },
       {
         name: 'application-name',
@@ -91,12 +91,19 @@ export const Route = createRootRoute({
     ],
     links: [
       {
+        rel: 'preload',
+        href: '/fonts/onest-latin.woff2',
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous',
+      },
+      {
         rel: 'stylesheet',
         href: appCss,
       },
       {
         rel: 'icon',
-        href: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='18' fill='%23ff6a4d'/><circle cx='32' cy='32' r='10' fill='%23fff8ef'/></svg>",
+        href: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='3' y='3' width='58' height='58' rx='17' fill='%23fff' stroke='%2315171a' stroke-width='6'/><circle cx='32' cy='32' r='13' fill='%23ff5a3c'/></svg>",
       },
     ],
   }),
