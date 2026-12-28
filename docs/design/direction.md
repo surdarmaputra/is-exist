@@ -12,7 +12,6 @@ The images here are the reference for "does the build match". `mockup.html` is i
 | `scanning-desktop.png` | Mid-scan |
 | `results-desktop.png` | Finished scan, with the round 2 colours (sample results) |
 | `mobile-results.png` | Finished scan at 390px, with the round 2 colours |
-| `colour-reference.css` | The overrides that produced the round 2 images. Fold them into `src/styles.css`; don't ship the file |
 | `mobile-home-scanning-results.png` | The same three states at 390px |
 | `motion.gif` | Validation error, scan, hover, retyping |
 

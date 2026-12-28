@@ -38,7 +38,7 @@ export type RowStatus = 'checking' | CheckStatus
 export interface Platform {
   id: PlatformId
   name: string
-  /** Brand-ish colour the logo takes on hover, dark enough to see on white. */
+  /** Brand-ish colour of the logo, at least 3:1 on a 9% tint of itself. */
   accent: string
   /** The social network's main site, for people who want to explore it. */
   homeUrl: string
@@ -157,14 +157,14 @@ export const PLATFORMS: readonly Platform[] = [
   {
     id: 'telegram',
     name: 'Telegram',
-    accent: '#229ed9',
+    accent: '#2094cb',
     homeUrl: 'https://telegram.org',
     profileUrl: (username) => `https://t.me/${username}`,
   },
   {
     id: 'soundcloud',
     name: 'SoundCloud',
-    accent: '#ff5500',
+    accent: '#f55200',
     homeUrl: 'https://soundcloud.com',
     profileUrl: (username) => `https://soundcloud.com/${username}`,
   },
@@ -178,7 +178,7 @@ export const PLATFORMS: readonly Platform[] = [
   {
     id: 'keybase',
     name: 'Keybase',
-    accent: '#ff6f21',
+    accent: '#e4631e',
     homeUrl: 'https://keybase.io',
     profileUrl: (username) => `https://keybase.io/${username}`,
   },
@@ -192,7 +192,7 @@ export const PLATFORMS: readonly Platform[] = [
   {
     id: 'hackernews',
     name: 'Hacker News',
-    accent: '#ff6600',
+    accent: '#e95d00',
     homeUrl: 'https://news.ycombinator.com',
     profileUrl: (username) =>
       `https://news.ycombinator.com/user?id=${username}`,

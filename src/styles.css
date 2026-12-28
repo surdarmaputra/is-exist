@@ -8,16 +8,23 @@
 
 :root {
   --ink: #15171a;
-  --ink-hover: #2c3036;
   --muted: #5d636b;
-  --placeholder: #767c85;
   --line: #e4e6e9;
-  --soft: #f5f6f7;
   --accent: #ff5a3c;
+  --accent-hover: #ff7259;
   --accent-text: #c93a1e;
   --accent-fill: #ffe4dc;
   --free: #0b7a45;
   --unverified: #8a5a00;
+  /* Status tints: the fill of a tally or group title, and the text on it. */
+  --taken-tint: #eef0f2;
+  --taken-tint-text: #3d434a;
+  --free-tint: #d9f5e4;
+  --free-tint-text: #07633a;
+  --free-hover: #f1fbf5;
+  --unverified-tint: #ffedc2;
+  --unverified-tint-text: #6f4700;
+  --logo-checking: #a9afb7;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --font: 'Onest', system-ui, sans-serif;
 }
@@ -129,6 +136,9 @@ h1 {
 /* Search bar ------------------------------------------------------------ */
 
 .bar {
+  /* Full size of the text in the bar; useFitText shrinks it for long names. */
+  --bar-text: 48px;
+
   position: relative;
   /* Above the results it slides over on its way to the top. */
   z-index: 1;
@@ -137,11 +147,10 @@ h1 {
   height: 116px;
   padding: 0 16px 0 32px;
   overflow: hidden;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--accent);
   border-radius: 24px;
   background: #fff;
   transition:
-    border-color 0.25s,
     box-shadow 0.35s,
     background-color 0.25s;
 }
@@ -151,9 +160,11 @@ h1 {
 }
 
 .bar:focus-within {
-  border-color: var(--accent);
   background: #fff;
-  box-shadow: 0 18px 40px -22px rgb(201 58 30 / 0.45);
+  /* The border is always coral, so focus thickens it. */
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 18px 40px -22px rgb(201 58 30 / 0.45);
 }
 
 /* Scan progress. */
@@ -184,7 +195,7 @@ h1 {
 .at {
   padding-bottom: 6px;
   color: var(--accent);
-  font-size: 48px;
+  font-size: var(--bar-text);
   font-weight: 500;
   line-height: 1;
   transition: transform 0.35s var(--ease-out);
@@ -203,12 +214,12 @@ h1 {
   background: none;
   caret-color: var(--accent);
   color: var(--ink);
-  font: 500 48px/1.2 var(--font);
+  font: 500 var(--bar-text) / 1.2 var(--font);
   letter-spacing: -0.035em;
 }
 
 .bar input::placeholder {
-  color: var(--placeholder);
+  color: var(--muted);
   opacity: 1;
 }
 
@@ -221,8 +232,8 @@ h1 {
   padding: 0 30px;
   border: 0;
   border-radius: 14px;
-  background: var(--ink);
-  color: #fff;
+  background: var(--accent);
+  color: var(--ink);
   cursor: pointer;
   font: 600 20px var(--font);
   transition:
@@ -231,7 +242,7 @@ h1 {
 }
 
 .submit:hover {
-  background: var(--ink-hover);
+  background: var(--accent-hover);
 }
 
 .submit:active {
@@ -254,8 +265,8 @@ h1 {
 .spinner {
   width: 18px;
   height: 18px;
-  border: 2.5px solid rgb(255 255 255 / 0.33);
-  border-top-color: #fff;
+  border: 2.5px solid rgb(21 23 26 / 0.25);
+  border-top-color: var(--ink);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
@@ -277,6 +288,7 @@ h1 {
   flex: none;
   width: 20px;
   height: 20px;
+  color: var(--brand);
   fill: currentColor;
   transition:
     color 0.2s,
@@ -308,9 +320,8 @@ h1 {
 .platform-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
-  /* Lines the logos up with the page edge, past the links' own padding. */
-  margin: 0 0 0 -10px;
+  gap: 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -321,9 +332,9 @@ h1 {
   gap: 9px;
   padding: 8px 10px;
   border-radius: 10px;
+  background: color-mix(in srgb, var(--brand) 9%, #fff);
   font-size: 15px;
   font-weight: 500;
-  transition: background-color 0.2s;
 }
 
 .platform .arrow {
@@ -333,12 +344,7 @@ h1 {
   transform: translate(-3px, 3px);
 }
 
-.platform:hover {
-  background: var(--soft);
-}
-
 .platform:hover .logo {
-  color: var(--brand);
   transform: translateY(-2px);
 }
 
@@ -400,13 +406,21 @@ h1 {
 
 .tallies {
   display: flex;
-  gap: 26px;
-  color: var(--muted);
+  gap: 10px;
+}
+
+.tally {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 14px;
+  background: var(--taken-tint);
+  color: var(--taken-tint-text);
+  font-weight: 500;
 }
 
 .tally b {
-  display: inline-block;
-  margin-right: 2px;
   color: var(--ink);
   font-size: 32px;
   font-weight: 600;
@@ -415,14 +429,19 @@ h1 {
   letter-spacing: -0.03em;
 }
 
-.tally--available,
-.tally--available b {
-  color: var(--free);
+.tally--available {
+  background: var(--free-tint);
+  color: var(--free-tint-text);
 }
 
-.tally--unknown,
+.tally--unknown {
+  background: var(--unverified-tint);
+  color: var(--unverified-tint-text);
+}
+
+.tally--available b,
 .tally--unknown b {
-  color: var(--unverified);
+  color: inherit;
 }
 
 .group {
@@ -430,29 +449,50 @@ h1 {
 }
 
 .group-title {
-  margin: 0 0 4px;
+  width: fit-content;
+  margin: 0 0 10px;
+  padding: 3px 12px;
+  border-radius: 9px;
   font-size: 16px;
   font-weight: 600;
 }
 
 .group-count {
   margin-left: 4px;
-  color: var(--muted);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
+.group--taken .group-title {
+  background: var(--taken-tint);
+}
+
+.group--taken .group-count {
+  color: var(--muted);
+}
+
 .group--available .group-title {
-  color: var(--free);
+  background: var(--free-tint);
+  color: var(--free-tint-text);
 }
 
 .group--unknown .group-title {
-  color: var(--unverified);
+  background: var(--unverified-tint);
+  color: var(--unverified-tint-text);
+}
+
+.group--checking .group-title {
+  margin-bottom: 4px;
+  padding: 0;
 }
 
 .group--checking .group-title,
 .group--checking .row {
   color: var(--muted);
+}
+
+.group--checking .logo {
+  color: var(--logo-checking);
 }
 
 .rows {
@@ -474,8 +514,11 @@ h1 {
   background: #fff;
 }
 
+.group--available .row:hover {
+  background: var(--free-hover);
+}
+
 .row:hover .logo {
-  color: var(--brand);
   transform: scale(1.15);
 }
 
@@ -601,14 +644,11 @@ h1 {
   }
 
   .bar {
+    --bar-text: 32px;
+
     height: 84px;
     padding: 0 10px 0 18px;
     border-radius: 20px;
-  }
-
-  .at,
-  .bar input {
-    font-size: 32px;
   }
 
   .bar input {
@@ -630,7 +670,6 @@ h1 {
   .platform-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 6px;
   }
 
   .platform {
@@ -642,13 +681,17 @@ h1 {
   }
 
   .tallies {
-    gap: 18px;
+    gap: 8px;
     margin-top: 16px;
     font-size: 15px;
   }
 
+  .tally {
+    gap: 5px;
+    padding: 7px 12px;
+  }
+
   .tally b {
-    margin-right: 0;
     font-size: 26px;
   }
 
