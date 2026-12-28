@@ -229,7 +229,7 @@ Notes that matter:
 ```
 {"type":"source","source":"cache","cachedAt":"2026-11-09T04:00:00.000Z"}
 {"type":"result","result":{"id":"github","status":"taken"}}
-{"type":"result","result":{"id":"snapchat","status":"unknown","detail":"HTTP 404"}}
+{"type":"result","result":{"id":"reddit","status":"unknown","detail":"Reddit hides this"}}
 ...
 {"type":"done"}
 ```
