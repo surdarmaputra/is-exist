@@ -218,16 +218,33 @@ const instagramEmbed = getCheck(
  * is free: real accounts that turn embeds off look the same as missing ones.
  */
 const checkInstagram: Check = async (username, signal) => {
+  // BENCH ONLY, reverted before review: report every source's answer.
   const limit = withinCheckLimit(signal)
-  const outcome = await instagramProfile(username, limit)
-  if (outcome.status !== 'unknown' || limit.aborted) return outcome
-
-  const fallbacks = await Promise.all([
-    instagramEmbed(username, limit),
-    threadsProfile(username, limit),
+  const base = `https://www.instagram.com/${encodeURIComponent(username)}`
+  const look = (label: string, url: string) =>
+    probe(
+      url,
+      limit,
+      async (response) => {
+        const body = await response.text()
+        const marks = [
+          'profile_pic_url',
+          'PolarisErrorRoot',
+          'EmbedIsBroken',
+        ].filter((mark) => body.includes(mark))
+        return {
+          status: 'unknown',
+          detail: `${label}:${response.status},${new URL(response.url).pathname},${marks.join('+') || 'none'}`,
+        }
+      },
+      { headers: MOBILE_HEADERS, retry: false },
+    )
+  const seen = await Promise.all([
+    look('page', `${base}/`),
+    look('embed', `${base}/embed/`),
+    look('threads', `https://www.threads.com/@${encodeURIComponent(username)}`),
   ])
-
-  return fallbacks.find(({ status }) => status === 'taken') ?? outcome
+  return { status: 'unknown', detail: seen.map((o) => o.detail).join(' ; ') }
 }
 
 /**
