@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   PLATFORMS,
   type Platform,
-  type PlatformId,
+  type PlatformResult,
   type RowStatus,
   type ScanEvent,
 } from '#/lib/platforms'
@@ -15,6 +15,14 @@ export interface ScanRow {
 
 export type ScanPhase = 'idle' | 'scanning' | 'done' | 'error'
 export type ScanSource = 'live' | 'cache'
+
+/** Answers landing within this window are painted as one update. */
+const ANSWER_BATCH_MS = 120
+/**
+ * Shortest time between two updates. It outlasts the row motion (see
+ * useRowMotion), so an update never hides rows that are still fading in.
+ */
+const REPAINT_MS = 600
 
 function initialRows(): ScanRow[] {
   return PLATFORMS.map((platform) => ({
@@ -36,8 +44,11 @@ export function useScan() {
   const [source, setSource] = useState<ScanSource | null>(null)
   const [cachedAt, setCachedAt] = useState<string | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
+  const batchTimerRef = useRef<number | undefined>(undefined)
 
   const stop = useCallback(() => {
+    window.clearTimeout(batchTimerRef.current)
+    batchTimerRef.current = undefined
     controllerRef.current?.abort()
     controllerRef.current = null
   }, [])
@@ -66,16 +77,44 @@ export function useScan() {
 
       const isCurrent = () => controllerRef.current === controller
 
-      const updateRow = (id: PlatformId, status: RowStatus, detail?: string) => {
-        if (!isCurrent()) return
+      const pending = new Map<string, PlatformResult>()
+      let nextPaintAt = 0
+
+      const flushAnswers = () => {
+        window.clearTimeout(batchTimerRef.current)
+        batchTimerRef.current = undefined
+        if (!isCurrent() || pending.size === 0) return
+
+        const answers = new Map(pending)
+        pending.clear()
+        nextPaintAt = performance.now() + REPAINT_MS
 
         setRows((previous) =>
           previous
-            ? previous.map((row) =>
-                row.platform.id === id ? { ...row, status, detail } : row,
-              )
+            ? previous.map((row) => {
+                const answer = answers.get(row.platform.id)
+                return answer
+                  ? { ...row, status: answer.status, detail: answer.detail }
+                  : row
+              })
             : previous,
         )
+      }
+
+      const queueAnswer = (result: PlatformResult) => {
+        pending.set(result.id, result)
+        batchTimerRef.current ??= window.setTimeout(
+          flushAnswers,
+          Math.max(ANSWER_BATCH_MS, nextPaintAt - performance.now()),
+        )
+      }
+
+      /** Ends the run, painting whatever is still queued first. */
+      const settle = (next: 'done' | 'error', message?: string) => {
+        flushAnswers()
+        controllerRef.current = null
+        setPhase(next)
+        if (message !== undefined) setError(message)
       }
 
       const apply = (event: ScanEvent) => {
@@ -88,19 +127,16 @@ export function useScan() {
         }
 
         if (isResultEvent(event)) {
-          updateRow(event.result.id, event.result.status, event.result.detail)
+          queueAnswer(event.result)
           return
         }
 
         if (event.type === 'done') {
-          controllerRef.current = null
-          setPhase('done')
+          settle('done')
           return
         }
 
-        controllerRef.current = null
-        setPhase('error')
-        setError(event.message)
+        settle('error', event.message)
       }
 
       const readStream = async () => {
@@ -159,19 +195,18 @@ export function useScan() {
           consume(buffer)
 
           if (!sawDone && isCurrent()) {
-            controllerRef.current = null
-            setPhase('error')
-            setError('The scan ended before every platform answered.')
+            settle('error', 'The scan ended before every platform answered.')
           }
         } catch (caught) {
           if (!isCurrent() || controller.signal.aborted) return
 
-          controllerRef.current = null
-          setPhase('error')
-          setError(
-            caught instanceof Error && caught.message
+          // Browsers report a lost connection as a TypeError with raw wording.
+          const lostConnection = caught instanceof TypeError
+          settle(
+            'error',
+            caught instanceof Error && caught.message && !lostConnection
               ? caught.message
-              : 'Something went wrong while checking usernames.',
+              : 'Could not reach the checker. Check your connection and try again.',
           )
         }
       }
@@ -181,12 +216,7 @@ export function useScan() {
     [stop],
   )
 
-  useEffect(() => {
-    return () => {
-      controllerRef.current?.abort()
-      controllerRef.current = null
-    }
-  }, [])
+  useEffect(() => stop, [stop])
 
   return { rows, phase, error, source, cachedAt, start, cancel }
 }

@@ -131,7 +131,7 @@ query string, so refreshing restores the input and runs the same lookup again.
 Completed scans are cached in the server process for **10 minutes**, keyed by
 the lowercased handle, and shared by every browser hitting the same homelab
 instance. A cache hit streams the stored results immediately; the panel shows
-`from cache · N min ago` with a `refetch` button. Refetching sends `&fresh=1`,
+`from cache, N min ago` with a `refetch` button. Refetching sends `&fresh=1`,
 bypasses the cache, streams live results, and overwrites the cache entry.
 
 The cache is in-memory and disappears when `is-exist.service` restarts. Entries
@@ -167,14 +167,14 @@ be called directly when debugging.
 | ----------- | ------------------------------------------- | -------------------------------- |
 | .com domain | `rdap.verisign.com/com/v1/domain/<user>.com` | RDAP returns the registration    |
 | Threads     | `threads.com/@<user>` (mobile response)     | profile markup is rendered       |
-| Instagram   | `instagram.com/<user>/` (mobile response)   | profile markup is rendered       |
+| Instagram   | `instagram.com/<user>/` (mobile response)   | body contains `profile_pic_url`; `PolarisErrorRoot` alone = free |
 | TikTok      | `tiktok.com/oembed?url=…/@<user>`           | oEmbed returns 200               |
 | Pinterest   | `pinterest.com/<user>/`                     | no "User not found." marker      |
 | Snapchat    | `snapchat.com/add/<user>`                   | public profile page renders      |
 | Reddit      | `reddit.com/user/<user>/.rss`               | RSS feed returns 200             |
 | Discord     | username availability endpoint              | `{"taken":true}`                 |
 | Lemon8      | `lemon8-app.com/@<user>`                    | public profile page renders      |
-| Facebook    | `facebook.com/<user>` (mobile response)     | HTTP 200; 302 to mobile = free   |
+| Facebook    | `facebook.com/<user>` (mobile response)     | HTTP 200 or 302 to `www.facebook.com/@<user>`; 302 to `m.facebook.com/<user>` = free |
 | GitHub      | `github.com/<user>`                         | HTTP 200                         |
 | GitLab      | `gitlab.com/api/v4/users?username=`         | result array is non-empty        |
 | Mastodon    | `mastodon.social/@<user>`                   | HTTP 200                         |
@@ -191,9 +191,12 @@ be called directly when debugging.
 Notes that matter:
 
 - Instagram, Threads and Facebook only expose public profile data to their
-  mobile web clients, so the server identifies as a mobile browser. If one of
-  them answers with a login wall instead, the row stays `unverified` rather
-  than claiming the handle is free.
+  mobile web clients, so the server identifies as a mobile browser. Instagram
+  answers 200 for both cases: `profile_pic_url` means taken, `PolarisErrorRoot`
+  without it means free, and a login wall with neither stays `unverified`.
+  Facebook answers 302: a redirect to `www.facebook.com/@<user>` is taken, one
+  to `m.facebook.com/<user>` is free, and any other redirect stays
+  `unverified` rather than claiming the handle is free.
 - Snapchat and Lemon8 only confirm **public** profiles. A regular account with
   no public page, or a blocked lookup, is `unverified` — never "free".
 - Discord has no public profile URL by username, so taken Discord rows have no
@@ -226,9 +229,22 @@ invalid username, `403` for a non-allowlisted `Origin`.
 
 ```
 src/
-  routes/index.tsx          UI: search, loading rows, results
+  routes/__root.tsx         document shell, site-wide meta tags, JSON-LD, icon
+  routes/index.tsx          the page: URL handle, form state, per-handle meta
   routes/api/check.ts       streaming API route + CORS gate
+  components/
+    search-bar.tsx          input, submit button, scan progress, help and errors
+    platform-list.tsx       idle page: the 22 platforms
+    result-panel.tsx        handle, cache note, tallies, groups, footer line
+    result-row.tsx          one platform's answer and links
+    tally.tsx               a count that ticks when it changes
+    platform-logo.tsx       single-colour platform logos
+    icons.tsx               arrows
+    status-copy.ts          the words shown for each status
+    motion.ts               shared easing and reduced-motion check
+    use-bar-motion.ts       search bar dock and shake
   hooks/use-scan.ts         NDJSON reader, row state, cancellation
+  hooks/use-row-motion.ts   rows slide or fade when the list changes
   lib/platforms.ts          shared catalog and event types
   lib/domain.ts             username → .com domain validation
   lib/group-rows.ts         status grouping and alphabetical sort
@@ -244,7 +260,9 @@ deploy/
 scripts/
   verify-netlify-build.mjs  fails Netlify builds without the SSR function
 public/
+  fonts/                    Onest (latin, variable) and its licence
   og.png                    1200×630 social preview card
   robots.txt                crawler policy
+docs/design/                approved design direction and reference images
 netlify.toml                Netlify build switch and publish directory
 ```
