@@ -7,12 +7,19 @@ import {
   byMissingMarker,
   byPresenceMarker,
   byProfileMarkers,
-  byReachableProfile,
+  byRedditFeed,
   byTiktokOembed,
+  byXAvailability,
+  byXOembed,
   type CheckOutcome,
 } from './classify'
 
 const CHECK_TIMEOUT_MS = 8_000
+
+const RETRY_STATUSES = new Set([429, 502, 503, 504])
+const RETRY_DELAY_MS = 1_000
+/** A platform asking for a longer pause than this is not asked again. */
+const MAX_RETRY_DELAY_MS = 2_000
 
 const DESKTOP_HEADERS: Record<string, string> = {
   // Public profile pages are happy to answer a plain browser-shaped request.
@@ -38,6 +45,85 @@ interface ProbeOptions {
   headers?: Record<string, string>
   body?: string
   redirect?: RequestRedirect
+  /** Try once more after a passing failure. On unless set to false. */
+  retry?: boolean
+  timeoutMs?: number
+}
+
+/** `Retry-After` is either a number of seconds or an HTTP date. */
+function retryAfterMs(header: string | null): number | null {
+  if (!header) return null
+
+  const seconds = Number(header)
+  const delay = Number.isNaN(seconds)
+    ? Date.parse(header) - Date.now()
+    : seconds * 1_000
+
+  return Number.isNaN(delay) ? null : Math.max(0, delay)
+}
+
+/** Discord puts the wait in the JSON body: `{ "retry_after": 1.5 }`. */
+async function bodyRetryAfterMs(response: Response): Promise<number | null> {
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    return null
+  }
+
+  const data = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as { retry_after?: unknown } | null
+
+  return typeof data?.retry_after === 'number' ? data.retry_after * 1_000 : null
+}
+
+/** How long to wait before a second try, or null when there should be none. */
+async function retryDelay(response: Response): Promise<number | null> {
+  if (!RETRY_STATUSES.has(response.status)) return null
+
+  const requested = [
+    retryAfterMs(response.headers.get('retry-after')),
+    await bodyRetryAfterMs(response),
+  ].filter((delay) => delay !== null)
+
+  const delay = requested.length > 0 ? Math.max(...requested) : RETRY_DELAY_MS
+  return delay <= MAX_RETRY_DELAY_MS ? delay : null
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason)
+
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+async function sendWithRetry(
+  send: () => Promise<Response>,
+  signal: AbortSignal,
+): Promise<Response> {
+  let delay = RETRY_DELAY_MS
+
+  try {
+    const response = await send()
+    const requested = await retryDelay(response)
+    if (requested === null) return response
+
+    void response.body?.cancel()
+    delay = requested
+  } catch (error) {
+    if (signal.aborted) throw error
+  }
+
+  await sleep(delay, signal)
+  return send()
 }
 
 async function probe(
@@ -46,26 +132,34 @@ async function probe(
   resolve: Resolver,
   options: ProbeOptions = {},
 ): Promise<CheckOutcome> {
-  try {
-    const response = await fetch(url, {
+  // One limit covers the first try, the pause and the second try.
+  const limit = AbortSignal.any([
+    signal,
+    AbortSignal.timeout(options.timeoutMs ?? CHECK_TIMEOUT_MS),
+  ])
+
+  const send = () =>
+    fetch(url, {
       method: options.method ?? 'GET',
       headers: { ...DESKTOP_HEADERS, ...options.headers },
       body: options.body,
       redirect: options.redirect ?? 'follow',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(CHECK_TIMEOUT_MS)]),
+      signal: limit,
     })
 
+  try {
+    const response =
+      options.retry === false ? await send() : await sendWithRetry(send, limit)
+
     return await resolve(response)
-  } catch (error) {
-    if (signal.aborted) {
-      return { status: 'unknown', detail: 'cancelled' }
-    }
+  } catch {
+    if (!limit.aborted) return { status: 'unknown', detail: 'network error' }
 
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
-      return { status: 'unknown', detail: 'timed out' }
-    }
+    const timedOut =
+      limit.reason instanceof DOMException &&
+      limit.reason.name === 'TimeoutError'
 
-    return { status: 'unknown', detail: 'network error' }
+    return { status: 'unknown', detail: timedOut ? 'timed out' : 'cancelled' }
   }
 }
 
@@ -95,6 +189,71 @@ function getCheck(
     probe(buildUrl(username), signal, resolve, options)
 }
 
+/** Every request of a check that makes several shares one time limit. */
+const withinCheckLimit = (signal: AbortSignal) =>
+  AbortSignal.any([signal, AbortSignal.timeout(CHECK_TIMEOUT_MS)])
+
+const threadsProfile = getCheck(
+  (username) => `https://www.threads.com/@${encodeURIComponent(username)}`,
+  byPresenceMarker('profile_pic_url'),
+  { headers: MOBILE_HEADERS },
+)
+
+const instagramProfile = getCheck(
+  (username) => `https://www.instagram.com/${encodeURIComponent(username)}/`,
+  byProfileMarkers('profile_pic_url', 'PolarisErrorRoot'),
+  { headers: MOBILE_HEADERS },
+)
+
+const instagramEmbed = getCheck(
+  (username) =>
+    `https://www.instagram.com/${encodeURIComponent(username)}/embed/`,
+  byPresenceMarker('profile_pic_url'),
+  { headers: MOBILE_HEADERS },
+)
+
+/**
+ * When the profile page gives no answer, the embed page or a Threads account
+ * under the same name can still prove the name is taken. Neither can prove it
+ * is free: real accounts that turn embeds off look the same as missing ones.
+ */
+const checkInstagram: Check = async (username, signal) => {
+  const limit = withinCheckLimit(signal)
+  const outcome = await instagramProfile(username, limit)
+  if (outcome.status !== 'unknown' || limit.aborted) return outcome
+
+  const fallbacks = await Promise.all([
+    instagramEmbed(username, limit),
+    threadsProfile(username, limit),
+  ])
+
+  return fallbacks.find(({ status }) => status === 'taken') ?? outcome
+}
+
+/**
+ * X serves its app shell for every name, so ask the sign-up form's check. It
+ * refuses short and reserved names without saying whether they are in use;
+ * for those the post embed service knows existing accounts.
+ */
+const checkX: Check = async (username, signal) => {
+  const limit = withinCheckLimit(signal)
+  const outcome = await probe(
+    `https://api.x.com/i/users/username_available.json?username=${encodeURIComponent(username)}`,
+    limit,
+    byXAvailability,
+    // Leave time for the second question when this one hangs.
+    { headers: { accept: 'application/json' }, timeoutMs: CHECK_TIMEOUT_MS / 2 },
+  )
+  if (outcome.status !== 'unknown' || limit.aborted) return outcome
+
+  return probe(
+    `https://publish.x.com/oembed?url=${encodeURIComponent(`https://x.com/${username}`)}`,
+    limit,
+    byXOembed(outcome),
+    { headers: { accept: 'application/json' } },
+  )
+}
+
 const profile = (buildUrl: (username: string) => string): Check =>
   getCheck(buildUrl, byHttpStatus)
 
@@ -113,17 +272,8 @@ export const PLATFORM_CHECKS: Record<PlatformId, Check> = {
       { headers: { accept: 'application/rdap+json' } },
     )
   },
-  threads: getCheck(
-    (username) => `https://www.threads.com/@${encodeURIComponent(username)}`,
-    byPresenceMarker('profile_pic_url'),
-    { headers: MOBILE_HEADERS },
-  ),
-  instagram: getCheck(
-    (username) =>
-      `https://www.instagram.com/${encodeURIComponent(username)}/`,
-    byProfileMarkers('profile_pic_url', 'PolarisErrorRoot'),
-    { headers: MOBILE_HEADERS },
-  ),
+  threads: threadsProfile,
+  instagram: checkInstagram,
   tiktok: (username, signal) =>
     probe(
       `https://www.tiktok.com/oembed?url=${encodeURIComponent(
@@ -140,14 +290,15 @@ export const PLATFORM_CHECKS: Record<PlatformId, Check> = {
   snapchat: getCheck(
     (username) =>
       `https://www.snapchat.com/add/${encodeURIComponent(username)}`,
-    byReachableProfile,
+    byHttpStatus,
     { headers: MOBILE_HEADERS },
   ),
   reddit: getCheck(
     (username) =>
       `https://www.reddit.com/user/${encodeURIComponent(username)}/.rss`,
-    byHttpStatus,
-    { headers: { accept: 'application/atom+xml' } },
+    byRedditFeed,
+    // Reddit allows about one request a minute, so a retry only burns quota.
+    { headers: { accept: 'application/atom+xml' }, retry: false },
   ),
   discord: (username, signal) =>
     probe(
@@ -167,7 +318,7 @@ export const PLATFORM_CHECKS: Record<PlatformId, Check> = {
     ),
   lemon8: getCheck(
     (username) => `https://www.lemon8-app.com/@${encodeURIComponent(username)}`,
-    byReachableProfile,
+    byHttpStatus,
     { headers: MOBILE_HEADERS },
   ),
   facebook: getCheck(
@@ -190,9 +341,7 @@ export const PLATFORM_CHECKS: Record<PlatformId, Check> = {
   youtube: profile(
     (username) => `https://www.youtube.com/@${encodeURIComponent(username)}`,
   ),
-  x: profile(
-    (username) => `https://x.com/${encodeURIComponent(username)}`,
-  ),
+  x: checkX,
   telegram: getCheck(
     (username) => `https://t.me/${encodeURIComponent(username)}`,
     byPresenceMarker('tgme_page_title'),

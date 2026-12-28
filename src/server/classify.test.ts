@@ -6,8 +6,10 @@ import {
   byMissingMarker,
   byPresenceMarker,
   byProfileMarkers,
-  byReachableProfile,
+  byRedditFeed,
   byTiktokOembed,
+  byXAvailability,
+  byXOembed,
 } from './classify'
 
 describe('byHttpStatus', () => {
@@ -239,16 +241,73 @@ describe('byDiscordAvailability', () => {
   })
 })
 
-describe('byReachableProfile', () => {
-  it('treats a reachable profile page as taken', async () => {
-    expect(
-      await byReachableProfile(new Response('<html>', { status: 200 })),
-    ).toEqual({ status: 'taken' })
+describe('byXAvailability', () => {
+  it('reads available and taken', async () => {
+    for (const reason of ['available', 'taken']) {
+      expect(await byXAvailability(Response.json({ reason }))).toEqual({
+        status: reason,
+      })
+    }
   })
 
-  it('keeps blocked profile routes unverified', async () => {
-    expect(
-      await byReachableProfile(new Response('not found', { status: 404 })),
-    ).toEqual({ status: 'unknown', detail: 'HTTP 404' })
+  it('does not read a refused name as an answer', async () => {
+    for (const reason of [
+      'is_banned_word',
+      'invalid_username',
+      'improper_format',
+    ]) {
+      expect(await byXAvailability(Response.json({ reason }))).toEqual({
+        status: 'unknown',
+        detail: 'not allowed on X',
+      })
+    }
+  })
+
+  it('does not guess on an unexpected payload or a failed request', async () => {
+    expect(await byXAvailability(new Response('<html>'))).toEqual({
+      status: 'unknown',
+      detail: 'unexpected response',
+    })
+    expect(await byXAvailability(new Response(null, { status: 429 }))).toEqual({
+      status: 'unknown',
+      detail: 'HTTP 429',
+    })
+  })
+})
+
+describe('byXOembed', () => {
+  const signup = { status: 'unknown', detail: 'not allowed on X' } as const
+  const resolve = byXOembed(signup)
+
+  it('treats an embeddable account as taken', async () => {
+    expect(await resolve(Response.json({}))).toEqual({ status: 'taken' })
+  })
+
+  it('keeps the sign-up outcome on a 404', async () => {
+    expect(await resolve(new Response(null, { status: 404 }))).toEqual(signup)
+  })
+
+  it('reports its own failure otherwise', async () => {
+    expect(await resolve(new Response(null, { status: 403 }))).toEqual({
+      status: 'unknown',
+      detail: 'HTTP 403',
+    })
+  })
+})
+
+describe('byRedditFeed', () => {
+  it('treats a served feed as taken', async () => {
+    expect(await byRedditFeed(new Response('<feed>'))).toEqual({
+      status: 'taken',
+    })
+  })
+
+  it('never reads a 404 or 429 as free', async () => {
+    for (const status of [404, 429]) {
+      expect(await byRedditFeed(new Response(null, { status }))).toEqual({
+        status: 'unknown',
+        detail: 'Reddit hides this',
+      })
+    }
   })
 })
