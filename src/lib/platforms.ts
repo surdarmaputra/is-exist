@@ -38,7 +38,7 @@ export type RowStatus = 'checking' | CheckStatus
 export interface Platform {
   id: PlatformId
   name: string
-  /** Brand-ish colour the logo takes on hover. */
+  /** Brand-ish colour the logo takes on hover, dark enough to see on white. */
   accent: string
   /** The social network's main site, for people who want to explore it. */
   homeUrl: string
@@ -88,7 +88,7 @@ export const PLATFORMS: readonly Platform[] = [
   {
     id: 'snapchat',
     name: 'Snapchat',
-    accent: '#fffc00',
+    accent: '#968e00',
     homeUrl: 'https://www.snapchat.com',
     profileUrl: (username) => `https://www.snapchat.com/add/${username}`,
   },
@@ -108,7 +108,7 @@ export const PLATFORMS: readonly Platform[] = [
   {
     id: 'lemon8',
     name: 'Lemon8',
-    accent: '#ffcb00',
+    accent: '#b38600',
     homeUrl: 'https://www.lemon8-app.com',
     profileUrl: (username) => `https://www.lemon8-app.com/@${username}`,
   },

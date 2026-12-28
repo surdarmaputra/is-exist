@@ -238,7 +238,7 @@ h1 {
   transform: scale(0.97);
 }
 
-.submit:disabled {
+.submit[aria-disabled='true'] {
   cursor: progress;
 }
 

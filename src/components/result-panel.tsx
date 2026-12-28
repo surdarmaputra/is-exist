@@ -40,7 +40,14 @@ export function ResultPanel({
   onRevalidate,
 }: ResultPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null)
+  const handleRef = useRef<HTMLHeadingElement>(null)
   useRowMotion(panelRef, rows)
+
+  const handleRefetch = () => {
+    // The button goes away with the cached results; keep focus in the panel.
+    handleRef.current?.focus()
+    onRevalidate()
+  }
 
   const total = rows.length
   const resolved = rows.filter((row) => row.status !== 'checking').length
@@ -50,7 +57,9 @@ export function ResultPanel({
     <div className={`results${failed ? ' is-stopped' : ''}`} ref={panelRef}>
       <header className="summary">
         <div className="summary-main">
-          <h2 className="handle">@{username}</h2>
+          <h2 className="handle" ref={handleRef} tabIndex={-1}>
+            @{username}
+          </h2>
           {/* Always rendered: its height keeps the rows still when it fills. */}
           <div className="cache-note">
             {source === 'cache' ? (
@@ -59,7 +68,7 @@ export function ResultPanel({
                 <button
                   type="button"
                   className="cache-refresh"
-                  onClick={onRevalidate}
+                  onClick={handleRefetch}
                 >
                   refetch
                 </button>
