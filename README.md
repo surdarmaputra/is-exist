@@ -1,4 +1,4 @@
-# is-exist
+# does-it-exist
 
 One handle, twenty-two checks, one parallel scan. Type a username and watch
 the `.com` domain plus the social platforms answer as they reply: taken, free,
@@ -113,7 +113,7 @@ authentication.
 ## SEO and link previews
 
 `?u=<handle>` pages get their own title, description, and canonical URL — for
-example `Is @nasa taken? · is-exist`. Shared links also carry site-wide Open
+example `Is @nasa taken? · does-it-exist`. Shared links also carry site-wide Open
 Graph and Twitter Card tags plus a 1200×630 `public/og.png` card, so chat apps
 and social sites can render a real preview instead of a bare URL. The page
 includes `WebApplication` JSON-LD, and `public/robots.txt` allows indexing.
