@@ -6,6 +6,7 @@ import {
   byHttpStatus,
   byMissingMarker,
   byPresenceMarker,
+  byProfileMarkers,
   byReachableProfile,
   byTiktokOembed,
   type CheckOutcome,
@@ -120,7 +121,7 @@ export const PLATFORM_CHECKS: Record<PlatformId, Check> = {
   instagram: getCheck(
     (username) =>
       `https://www.instagram.com/${encodeURIComponent(username)}/`,
-    byPresenceMarker('profile_pic_url'),
+    byProfileMarkers('profile_pic_url', 'PolarisErrorRoot'),
     { headers: MOBILE_HEADERS },
   ),
   tiktok: (username, signal) =>
