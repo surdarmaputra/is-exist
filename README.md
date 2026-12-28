@@ -1,4 +1,4 @@
-# is-exist
+# does-it-exist
 
 One handle, twenty-two checks, one parallel scan. Type a username and watch
 the `.com` domain plus the social platforms answer as they reply: taken, free,
@@ -113,7 +113,7 @@ authentication.
 ## SEO and link previews
 
 `?u=<handle>` pages get their own title, description, and canonical URL — for
-example `Is @nasa taken? · is-exist`. Shared links also carry site-wide Open
+example `Is @nasa taken? · does-it-exist`. Shared links also carry site-wide Open
 Graph and Twitter Card tags plus a 1200×630 `public/og.png` card, so chat apps
 and social sites can render a real preview instead of a bare URL. The page
 includes `WebApplication` JSON-LD, and `public/robots.txt` allows indexing.
@@ -151,11 +151,15 @@ be called directly when debugging.
    unmounts.
 4. Outcomes are deliberately three-state:
    - `taken` — profile page/API says the handle exists.
-   - `available` — profile returned 404/410 or the platform's missing-user
-     marker.
+   - `available` — profile returned 404/410, the platform's missing-user
+     marker, or a sign-up check that says the name is free.
    - `unknown` — 403/429/5xx, timeout, network failure, or a platform that will
      not answer anonymous lookups. The UI shows `unverified` with the reason
      instead of pretending the handle is free.
+
+   A 429, 502, 503, 504 or network error gets one more try after 1 s, or after
+   the platform's `Retry-After` when that is 2 s or less. A longer wait means no
+   second try, and Reddit never gets one. Both tries share the 8 s limit.
 5. Results are grouped **Taken → Unverified → Free**, each list sorted
    alphabetically by platform name. Rows still in flight sit in a trailing
    `Checking` group; the `x taken / y free / z unverified` counts stay pinned at
@@ -167,19 +171,19 @@ be called directly when debugging.
 | ----------- | ------------------------------------------- | -------------------------------- |
 | .com domain | `rdap.verisign.com/com/v1/domain/<user>.com` | RDAP returns the registration    |
 | Threads     | `threads.com/@<user>` (mobile response)     | profile markup is rendered       |
-| Instagram   | `instagram.com/<user>/` (mobile response)   | body contains `profile_pic_url`; `PolarisErrorRoot` alone = free |
+| Instagram   | `instagram.com/<user>/` (mobile response)   | body contains `profile_pic_url`; `PolarisErrorRoot` alone = free; otherwise the embed page or a Threads account can prove it taken |
 | TikTok      | `tiktok.com/oembed?url=…/@<user>`           | oEmbed returns 200               |
 | Pinterest   | `pinterest.com/<user>/`                     | no "User not found." marker      |
-| Snapchat    | `snapchat.com/add/<user>`                   | public profile page renders      |
-| Reddit      | `reddit.com/user/<user>/.rss`               | RSS feed returns 200             |
+| Snapchat    | `snapchat.com/add/<user>`                   | HTTP 200; 404 = free             |
+| Reddit      | `reddit.com/user/<user>/.rss`               | RSS feed returns 200; never free |
 | Discord     | username availability endpoint              | `{"taken":true}`                 |
-| Lemon8      | `lemon8-app.com/@<user>`                    | public profile page renders      |
+| Lemon8      | `lemon8-app.com/@<user>`                    | HTTP 200; 404 = free             |
 | Facebook    | `facebook.com/<user>` (mobile response)     | HTTP 200 or 302 to `www.facebook.com/@<user>`; 302 to `m.facebook.com/<user>` = free |
 | GitHub      | `github.com/<user>`                         | HTTP 200                         |
 | GitLab      | `gitlab.com/api/v4/users?username=`         | result array is non-empty        |
 | Mastodon    | `mastodon.social/@<user>`                   | HTTP 200                         |
 | YouTube     | `youtube.com/@<user>`                       | HTTP 200                         |
-| X           | `x.com/<user>`                              | HTTP 200                         |
+| X           | `api.x.com` sign-up check, then `publish.x.com/oembed` | `reason` is `taken`, or oEmbed returns 200; `available` = free |
 | Telegram    | `t.me/<user>`                               | page contains profile markup     |
 | SoundCloud  | `soundcloud.com/<user>`                     | HTTP 200                         |
 | Dribbble    | `dribbble.com/<user>`                       | HTTP 200                         |
@@ -193,15 +197,24 @@ Notes that matter:
 - Instagram, Threads and Facebook only expose public profile data to their
   mobile web clients, so the server identifies as a mobile browser. Instagram
   answers 200 for both cases: `profile_pic_url` means taken, `PolarisErrorRoot`
-  without it means free, and a login wall with neither stays `unverified`.
+  without it means free. A login wall or a 429 (the usual answer to Netlify)
+  leads to two more questions: the `/embed/` page and the Threads profile of the
+  same name, since Threads accounts use the Instagram name. Either can prove the
+  name taken. Neither can prove it free, because real accounts with embeds
+  turned off look the same as missing ones, so the row then stays `unverified`.
   Facebook answers 302: a redirect to `www.facebook.com/@<user>` is taken, one
   to `m.facebook.com/<user>` is free, and any other redirect stays
   `unverified` rather than claiming the handle is free.
-- Snapchat and Lemon8 only confirm **public** profiles. A regular account with
-  no public page, or a blocked lookup, is `unverified` — never "free".
+- X serves the same page for every name, so the check asks its sign-up form. X
+  refuses names that are reserved or under five characters without saying who
+  has them; the post embed service then finds existing accounts, and a name it
+  does not know is `unverified` with `not allowed on X`.
+- Snapchat and Lemon8 answer 404 for missing names. A few registered Snapchat
+  names without a public page may therefore show as free.
 - Discord has no public profile URL by username, so taken Discord rows have no
   profile link. The platform name still links to `discord.com`.
-- Reddit rate-limits RSS requests; a 429 becomes `unverified`.
+- Reddit's feed answers 404 for real users too and allows about one request a
+  minute, so a row is either taken or `unverified`, never free.
 - Discord's unauthenticated availability endpoint can rate-limit too; a 429
   becomes `unverified` and clears after a short wait.
 - Usernames containing underscores cannot form a valid DNS label, so the
@@ -216,7 +229,7 @@ Notes that matter:
 ```
 {"type":"source","source":"cache","cachedAt":"2026-11-09T04:00:00.000Z"}
 {"type":"result","result":{"id":"github","status":"taken"}}
-{"type":"result","result":{"id":"snapchat","status":"unknown","detail":"HTTP 404"}}
+{"type":"result","result":{"id":"reddit","status":"unknown","detail":"Reddit hides this"}}
 ...
 {"type":"done"}
 ```

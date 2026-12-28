@@ -1,5 +1,5 @@
 {
-  "name": "is-exist",
+  "name": "does-it-exist",
   "private": true,
   "type": "module",
   "imports": {

@@ -1,5 +1,11 @@
-import type { CSSProperties, FormEvent, RefObject } from 'react'
+import {
+  useRef,
+  type CSSProperties,
+  type FormEvent,
+  type RefObject,
+} from 'react'
 import { ArrowRight } from './icons'
+import { useFitText } from './use-fit-text'
 
 interface SearchBarProps {
   barRef: RefObject<HTMLDivElement | null>
@@ -23,6 +29,9 @@ export function SearchBar({
   onChange,
   onSubmit,
 }: SearchBarProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  useFitText(inputRef, value)
+
   const className = [
     'bar',
     isScanning && 'is-scanning',
@@ -45,6 +54,7 @@ export function SearchBar({
           Username to check
         </label>
         <input
+          ref={inputRef}
           id="username"
           name="username"
           value={value}

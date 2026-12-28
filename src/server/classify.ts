@@ -181,17 +181,55 @@ export async function byDiscordAvailability(
 }
 
 /**
- * Some platforms only answer for a profile page when their bot/region gate
- * lets us through. A successful page means the handle exists; anything else
- * is unverified rather than a made-up "available".
+ * X's sign-up check. Only `available` and `taken` are answers; other reasons
+ * (reserved, too short, malformed) say X refuses the name, not who has it.
  */
-export async function byReachableProfile(
+export async function byXAvailability(
   response: Response,
 ): Promise<CheckOutcome> {
-  void response.body?.cancel()
+  if (!response.ok) {
+    void response.body?.cancel()
+    return { status: 'unknown', detail: `HTTP ${response.status}` }
+  }
 
-  return response.ok
-    ? { status: 'taken' }
-    : { status: 'unknown', detail: `HTTP ${response.status}` }
+  const data = (await response.json().catch(() => null)) as {
+    reason?: unknown
+  } | null
+
+  if (typeof data?.reason !== 'string') {
+    return { status: 'unknown', detail: 'unexpected response' }
+  }
+
+  if (data.reason === 'available' || data.reason === 'taken') {
+    return { status: data.reason }
+  }
+
+  return { status: 'unknown', detail: 'not allowed on X' }
 }
 
+/**
+ * X's embed service answers 200 for existing accounts. Its 404 does not prove
+ * a name is free, so the sign-up check's own outcome stands.
+ */
+export function byXOembed(signupOutcome: CheckOutcome) {
+  return async (response: Response): Promise<CheckOutcome> => {
+    void response.body?.cancel()
+
+    if (response.ok) {
+      return { status: 'taken' }
+    }
+
+    return response.status === 404
+      ? signupOutcome
+      : { status: 'unknown', detail: `HTTP ${response.status}` }
+  }
+}
+
+/** Reddit's feed answers 404 for real users too, so only a 200 is proof. */
+export async function byRedditFeed(response: Response): Promise<CheckOutcome> {
+  void response.body?.cancel()
+
+  return response.status === 200
+    ? { status: 'taken' }
+    : { status: 'unknown', detail: 'Reddit hides this' }
+}
