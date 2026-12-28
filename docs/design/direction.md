@@ -8,11 +8,27 @@ The images here are the reference for "does the build match". `mockup.html` is i
 
 | File | Shows |
 |---|---|
-| `home-desktop.png` | Idle page |
+| `home-desktop.png` | Idle page, with the round 2 colours |
 | `scanning-desktop.png` | Mid-scan |
-| `results-desktop.png` | Finished scan |
+| `results-desktop.png` | Finished scan, with the round 2 colours (sample results) |
+| `mobile-results.png` | Finished scan at 390px, with the round 2 colours |
+| `colour-reference.css` | The overrides that produced the round 2 images. Fold them into `src/styles.css`; don't ship the file |
 | `mobile-home-scanning-results.png` | The same three states at 390px |
 | `motion.gif` | Validation error, scan, hover, retyping |
+
+## Round 2: colour and name
+
+Approved by the owner on 2026-12-28 ("go"). Their words: "the UI too plain, make some color highlight but not too much". This section wins over anything below or in the older images (`scanning-desktop.png`, `mobile-home-scanning-results.png`, `motion.gif`, `mockup.html`), which still show layout and motion correctly.
+
+- **Name:** the site is called `does-it-exist`. The h1 stays "Is it taken?".
+- **Search:** the bar's border and the button are coral `#ff5a3c`. Button text and icon are ink, hover is `#ff7259`.
+- **Logos:** always in the platform's own colour (`--brand`), grey `#a9afb7` while that row is still checking.
+- **Platform list:** each platform sits on a 9% tint of its own colour, 8px apart.
+- **Tallies:** tinted blocks, radius 14px. Taken `#eef0f2`, free `#d9f5e4` with `#07633a` text, unverified `#ffedc2` with `#6f4700` text.
+- **Group titles:** labels in the same three tints, radius 9px. Checking stays plain.
+- **Free rows:** `#f1fbf5` on hover.
+- **Long names:** the text in the bar shrinks to fit, down to 20px, so a name like `gedepandanbali` is readable in full at 390px. Beyond that it scrolls.
+- The page stays white. No gradients, no coloured band behind the search, no other new colours.
 
 ## Idea
 

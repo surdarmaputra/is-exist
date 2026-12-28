@@ -1,0 +1,13 @@
+/* logos and statuses carry colour */
+.logo{color:var(--brand)}.row:has(.skeleton) .logo{color:#a9afb7}
+.tallies{gap:10px}.tally{display:flex;align-items:baseline;gap:7px;padding:9px 16px;border-radius:14px;background:#eef0f2;color:#3d434a;font-weight:500}.tally b{margin:0}
+.tally--available{background:#d9f5e4;color:#07633a}.tally--available b{color:#07633a}.tally--unknown{background:#ffedc2;color:#6f4700}.tally--unknown b{color:#6f4700}
+.group--available .group-title{display:inline-block;padding:3px 12px;border-radius:9px;background:#d9f5e4;color:#07633a;margin-bottom:10px}.group--available .group-count{color:inherit}
+.group--unknown .group-title{display:inline-block;padding:3px 12px;border-radius:9px;background:#ffedc2;color:#6f4700;margin-bottom:10px}.group--unknown .group-count{color:inherit}
+.group--taken .group-title{display:inline-block;padding:3px 12px;border-radius:9px;background:#eef0f2;margin-bottom:10px}
+.group--available .row:hover{background:#f1fbf5}
+@media(max-width:700px){.tally{padding:7px 12px;gap:5px}.tallies{gap:8px}}
+/* B: white page, coral only on the action */
+.submit{background:#ff5a3c;color:#15171a}.submit:hover{background:#ff7259}.bar{border-color:#ff5a3c}
+.platform{background:color-mix(in srgb,var(--brand) 9%,#fff)}.platform-list{gap:8px;margin-left:0}
+@media(max-width:700px){.platform-list{gap:8px}}
