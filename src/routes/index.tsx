@@ -11,9 +11,11 @@ import { validateUsername } from '#/lib/username'
 import { useScan } from '#/hooks/use-scan'
 
 export const Route = createFileRoute('/')({
-  validateSearch: (search: Record<string, unknown>): { u?: string } => {
-    const username = typeof search.u === 'string' ? search.u : ''
-    return username ? { u: username } : {}
+  validateSearch: ({ u }: Record<string, unknown>): { u?: string } => {
+    // The router reads `?u=123` and `?u=true` as JSON, but both are handles.
+    const isHandle = ['string', 'number', 'boolean'].includes(typeof u)
+    // Always return the key: a missing one lets the raw value through.
+    return { u: isHandle && u !== '' ? String(u) : undefined }
   },
   head: ({ match }) => {
     const check = validateUsername(match.search.u ?? '')
@@ -60,6 +62,9 @@ function Home() {
   const isScanning = phase === 'scanning'
 
   useEffect(() => {
+    // The message was about what was typed, not the handle now in the URL.
+    setFormError(null)
+
     if (!queryUsername) {
       if (autoRanFor.current !== null) {
         autoRanFor.current = null
@@ -85,6 +90,7 @@ function Home() {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (isScanning) return
 
     const check = validateUsername(input)
     if (!check.ok) {

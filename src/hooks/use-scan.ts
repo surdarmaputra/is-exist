@@ -18,6 +18,11 @@ export type ScanSource = 'live' | 'cache'
 
 /** Answers landing within this window are painted as one update. */
 const ANSWER_BATCH_MS = 120
+/**
+ * Shortest time between two updates. It outlasts the row motion (see
+ * useRowMotion), so an update never hides rows that are still fading in.
+ */
+const REPAINT_MS = 600
 
 function initialRows(): ScanRow[] {
   return PLATFORMS.map((platform) => ({
@@ -73,6 +78,7 @@ export function useScan() {
       const isCurrent = () => controllerRef.current === controller
 
       const pending = new Map<string, PlatformResult>()
+      let nextPaintAt = 0
 
       const flushAnswers = () => {
         window.clearTimeout(batchTimerRef.current)
@@ -81,6 +87,7 @@ export function useScan() {
 
         const answers = new Map(pending)
         pending.clear()
+        nextPaintAt = performance.now() + REPAINT_MS
 
         setRows((previous) =>
           previous
@@ -98,7 +105,7 @@ export function useScan() {
         pending.set(result.id, result)
         batchTimerRef.current ??= window.setTimeout(
           flushAnswers,
-          ANSWER_BATCH_MS,
+          Math.max(ANSWER_BATCH_MS, nextPaintAt - performance.now()),
         )
       }
 
@@ -193,11 +200,13 @@ export function useScan() {
         } catch (caught) {
           if (!isCurrent() || controller.signal.aborted) return
 
+          // Browsers report a lost connection as a TypeError with raw wording.
+          const lostConnection = caught instanceof TypeError
           settle(
             'error',
-            caught instanceof Error && caught.message
+            caught instanceof Error && caught.message && !lostConnection
               ? caught.message
-              : 'Something went wrong while checking usernames.',
+              : 'Could not reach the checker. Check your connection and try again.',
           )
         }
       }

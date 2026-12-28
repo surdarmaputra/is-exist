@@ -60,7 +60,8 @@ export function SearchBar({
         <button
           className="submit"
           type="submit"
-          disabled={isScanning}
+          // Not `disabled`: that would drop keyboard focus when a scan starts.
+          aria-disabled={isScanning}
           aria-busy={isScanning}
         >
           <span className="submit-label">
