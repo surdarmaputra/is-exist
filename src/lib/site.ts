@@ -1,6 +1,6 @@
 declare const __SITE_URL__: string
 
-export const SITE_NAME = 'is-exist'
+export const SITE_NAME = 'does-it-exist'
 
 export const SITE_URL =
   typeof __SITE_URL__ === 'string'
@@ -13,4 +13,4 @@ export const SITE_DESCRIPTION =
 export const OG_IMAGE = `${SITE_URL}/og.png`
 
 export const OG_IMAGE_ALT =
-  'is-exist — check a username across social platforms and .com domains'
+  'does-it-exist — check a username across social platforms and .com domains'

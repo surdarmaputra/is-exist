@@ -130,7 +130,7 @@ function Home() {
       <header className="topbar">
         <span className="brand">
           <span className="brand-dot" aria-hidden="true" />
-          is-exist
+          {SITE_NAME}
         </span>
         <span className="topbar-note">{PLATFORMS.length} checks, one scan</span>
       </header>
