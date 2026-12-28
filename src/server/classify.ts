@@ -69,6 +69,30 @@ export function byPresenceMarker(marker: string) {
   }
 }
 
+/**
+ * Sometimes one marker proves the profile exists and a different one only
+ * appears when it is missing. Anything carrying neither is inconclusive.
+ */
+export function byProfileMarkers(present: string, missing: string) {
+  return async (response: Response): Promise<CheckOutcome> => {
+    const body = await bodyText(response)
+
+    if (body === null) {
+      return { status: 'unknown', detail: `HTTP ${response.status}` }
+    }
+
+    if (body.includes(present)) {
+      return { status: 'taken' }
+    }
+
+    if (body.includes(missing)) {
+      return { status: 'available' }
+    }
+
+    return { status: 'unknown', detail: 'no profile data' }
+  }
+}
+
 /** Facebook serves public profiles directly and redirects missing names away. */
 export async function byFacebookPage(
   response: Response,
@@ -79,8 +103,37 @@ export async function byFacebookPage(
     return { status: 'taken' }
   }
 
-  if (response.status === 302 || response.status === 404) {
+  if (response.status === 404) {
     return { status: 'available' }
+  }
+
+  if (response.status === 302) {
+    const location = response.headers.get('location')
+
+    if (location === null) {
+      return { status: 'unknown', detail: 'unexpected redirect' }
+    }
+
+    try {
+      const url = new URL(location, 'https://www.facebook.com')
+      const segments = url.pathname.split('/').filter(Boolean)
+
+      if (url.hostname === 'www.facebook.com' && url.pathname.startsWith('/@')) {
+        return { status: 'taken' }
+      }
+
+      if (
+        url.hostname === 'm.facebook.com' &&
+        segments.length === 1 &&
+        segments[0] !== 'login'
+      ) {
+        return { status: 'available' }
+      }
+    } catch {
+      // Fall through to the unknown outcome for an unparseable redirect.
+    }
+
+    return { status: 'unknown', detail: 'unexpected redirect' }
   }
 
   return { status: 'unknown', detail: `HTTP ${response.status}` }

@@ -5,6 +5,7 @@ import {
   byHttpStatus,
   byMissingMarker,
   byPresenceMarker,
+  byProfileMarkers,
   byReachableProfile,
   byTiktokOembed,
 } from './classify'
@@ -85,6 +86,48 @@ describe('byPresenceMarker', () => {
   })
 })
 
+describe('byProfileMarkers', () => {
+  const resolve = byProfileMarkers('profile_pic_url', 'PolarisErrorRoot')
+
+  it('marks a page carrying the profile marker as taken', async () => {
+    const response = new Response('<img src="profile_pic_url">', {
+      status: 200,
+    })
+    expect(await resolve(response)).toEqual({ status: 'taken' })
+  })
+
+  it('marks a page with only the missing marker as available', async () => {
+    const response = new Response('<div id="PolarisErrorRoot">', {
+      status: 200,
+    })
+    expect(await resolve(response)).toEqual({ status: 'available' })
+  })
+
+  it('leaves a page with neither marker unknown', async () => {
+    const response = new Response('<form>Log in</form>', { status: 200 })
+    expect(await resolve(response)).toEqual({
+      status: 'unknown',
+      detail: 'no profile data',
+    })
+  })
+
+  it('lets the present marker win when both appear', async () => {
+    const response = new Response(
+      '<img src="profile_pic_url"><div id="PolarisErrorRoot">',
+      { status: 200 },
+    )
+    expect(await resolve(response)).toEqual({ status: 'taken' })
+  })
+
+  it('never guesses when the response is not a success', async () => {
+    const response = new Response('rate limited', { status: 429 })
+    expect(await resolve(response)).toEqual({
+      status: 'unknown',
+      detail: 'HTTP 429',
+    })
+  })
+})
+
 describe('byFacebookPage', () => {
   it('treats a rendered profile as taken', async () => {
     expect(await byFacebookPage(new Response('<html>', { status: 200 }))).toEqual(
@@ -92,10 +135,55 @@ describe('byFacebookPage', () => {
     )
   })
 
-  it('treats the missing-profile redirect as available', async () => {
+  it('treats a 404 as available', async () => {
+    expect(
+      await byFacebookPage(new Response(null, { status: 404 })),
+    ).toEqual({ status: 'available' })
+  })
+
+  it('treats a redirect to the @ profile as taken', async () => {
+    const response = new Response(null, {
+      status: 302,
+      headers: {
+        location: 'https://www.facebook.com/@NASA/?hr=1&eav=abc',
+      },
+    })
+    expect(await byFacebookPage(response)).toEqual({ status: 'taken' })
+  })
+
+  it('treats a redirect to the mobile missing-name page as available', async () => {
+    const response = new Response(null, {
+      status: 302,
+      headers: {
+        location: 'https://m.facebook.com/nasa?wtsid=abc',
+      },
+    })
+    expect(await byFacebookPage(response)).toEqual({ status: 'available' })
+  })
+
+  it('does not guess on a login redirect', async () => {
+    for (const location of [
+      'https://m.facebook.com/login/?next=%2Fnasa',
+      'https://www.facebook.com/login/',
+    ]) {
+      const response = new Response(null, {
+        status: 302,
+        headers: { location },
+      })
+      expect(await byFacebookPage(response)).toEqual({
+        status: 'unknown',
+        detail: 'unexpected redirect',
+      })
+    }
+  })
+
+  it('does not guess when a redirect has no location', async () => {
     expect(
       await byFacebookPage(new Response(null, { status: 302 })),
-    ).toEqual({ status: 'available' })
+    ).toEqual({
+      status: 'unknown',
+      detail: 'unexpected redirect',
+    })
   })
 
   it('does not guess when Facebook refuses the request', async () => {
